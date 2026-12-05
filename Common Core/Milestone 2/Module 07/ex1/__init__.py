@@ -1,0 +1,4 @@
+from ex1.not_pokemon_1 import HealingCreatureFactory, TransformCreatureFactory
+
+HealingCreatureFactory
+TransformCreatureFactory

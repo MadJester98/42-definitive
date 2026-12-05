@@ -1,0 +1,9 @@
+from ex2.not_pokemon_2 import NormalStrategy
+from ex2.not_pokemon_2 import DefensiveStrategy
+from ex2.not_pokemon_2 import AggressiveStrategy
+from ex2.not_pokemon_2 import BattleStrategy
+
+NormalStrategy
+DefensiveStrategy
+AggressiveStrategy
+BattleStrategy
