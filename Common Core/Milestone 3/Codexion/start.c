@@ -6,7 +6,7 @@
 /*   By: aldel-lu <aldel-lu@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/12/02 11:04:31 by aldel-lu          #+#    #+#             */
-/*   Updated: 2026/12/02 16:03:05 by aldel-lu         ###   ########.fr       */
+/*   Updated: 2026/12/10 16:08:04 by aldel-lu         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -63,7 +63,7 @@ int	start_the_shi(char **argv)
 	n = atoi(argv[1]);
 	if (generate_data(&data) != 0)
 		return (1);
-	dongles = create_dongles(argv);
+	dongles = create_dongles(argv, n, &data);
 	coders = create_coders(argv, n, dongles, &data);
 	start_coders(coders, n);
 	start_it_up(&data);

@@ -6,7 +6,7 @@
 /*   By: aldel-lu <aldel-lu@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/11/06 16:33:41 by aldel-lu          #+#    #+#             */
-/*   Updated: 2026/12/03 18:50:59 by aldel-lu         ###   ########.fr       */
+/*   Updated: 2026/12/14 17:07:01 by aldel-lu         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -25,6 +25,7 @@ typedef struct data
 	pthread_mutex_t	start_mutex;
 	pthread_cond_t	start_cond;
 	pthread_mutex_t	stop_mutex;
+	pthread_mutex_t	print;
 	int				started;
 	long			start_time;
 	int				stop;
@@ -35,6 +36,7 @@ typedef struct dongle
 {
 	pthread_mutex_t	mutex;
 	pthread_cond_t	cond;
+	t_data			*data;
 	int				id;
 	int				taken;
 	int				dongle_cooldown;
@@ -61,6 +63,7 @@ typedef struct monitor
 	pthread_t		monitor;
 	t_coder			**coders;
 	t_dongle		**dongles;
+	t_data			*data;
 }	t_monitor;
 
 // typedef struct sim
@@ -81,7 +84,7 @@ void		ms_sleep(long ms);
 int			is_stopped(t_data *data);
 void		wait_for_start(t_data *data);
 int			generate_data(t_data *data);
-t_dongle	*create_dongles(char **argv);
+t_dongle	*create_dongles(char **argv, int n, t_data *data);
 t_coder		*create_coders(char **argv, int num, t_dongle *dongles,
 				t_data *data);
 void		start_coders(t_coder *coders, int n);
@@ -93,5 +96,6 @@ void		kill_7_billion_data(t_data *data);
 void		kill_them_all(t_coder *coders, t_dongle *dongles,
 				t_data *data, int n);
 void		*dongling(void *arg);
+void		print_msg(char *msg, t_coder *coder);
 
 #endif

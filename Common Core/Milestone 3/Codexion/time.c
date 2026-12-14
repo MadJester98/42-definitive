@@ -6,7 +6,7 @@
 /*   By: aldel-lu <aldel-lu@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/12/02 10:57:31 by aldel-lu          #+#    #+#             */
-/*   Updated: 2026/12/03 18:50:26 by aldel-lu         ###   ########.fr       */
+/*   Updated: 2026/12/14 17:06:34 by aldel-lu         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -29,12 +29,9 @@ void	ms_sleep(long ms)
 		usleep(500);
 }
 
-int	is_stopped(t_data *data)
+void	print_msg(char *msg, t_coder *coder)
 {
-	int	res;
-
-	pthread_mutex_lock(&data->stop_mutex);
-	res = data->stop;
-	pthread_mutex_unlock(&data->stop_mutex);
-	return (res);
+	pthread_mutex_lock(&coder->data->print);
+	printf("%ld %d %s", (now_ms() - coder->data->start_time), coder->id, msg);
+	pthread_mutex_unlock(&coder->data->print);
 }

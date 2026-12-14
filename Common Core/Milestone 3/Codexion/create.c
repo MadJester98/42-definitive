@@ -6,7 +6,7 @@
 /*   By: aldel-lu <aldel-lu@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/12/02 10:56:57 by aldel-lu          #+#    #+#             */
-/*   Updated: 2026/12/03 18:40:18 by aldel-lu         ###   ########.fr       */
+/*   Updated: 2026/12/10 16:19:24 by aldel-lu         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -27,18 +27,23 @@ int	generate_data(t_data *data)
 		pthread_cond_destroy(&data->start_cond);
 		return (1);
 	}
+	if (pthread_mutex_init(&data->print, NULL) != 0)
+	{
+		pthread_mutex_destroy(&data->start_mutex);
+		pthread_cond_destroy(&data->start_cond);
+		pthread_mutex_destroy(&data->stop_mutex);
+		return (1);
+	}
 	data->started = 0;
 	data->stop = 0;
 	return (0);
 }
 
-t_dongle	*create_dongles(char **argv)
+t_dongle	*create_dongles(char **argv, int n, t_data *data)
 {
 	int			i;
-	int			n;
 	t_dongle	*res;
 
-	n = atoi(argv[1]);
 	i = 0;
 	res = malloc(n * sizeof(t_dongle));
 	if (!res)
@@ -49,6 +54,7 @@ t_dongle	*create_dongles(char **argv)
 		res[i].dongle_cooldown = atoi(argv[7]);
 		res[i].taken = 0;
 		res[i].available_at = 0;
+		res[i].data = data;
 		if (pthread_mutex_init(&res[i].mutex, NULL) != 0)
 			return (kill_7_billion_dongles(res, i), NULL);
 		if (pthread_cond_init(&res[i].cond, NULL) != 0)
