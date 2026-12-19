@@ -6,91 +6,124 @@
 /*   By: aldel-lu <aldel-lu@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/12/02 11:03:35 by aldel-lu          #+#    #+#             */
-/*   Updated: 2026/12/14 17:07:50 by aldel-lu         ###   ########.fr       */
+/*   Updated: 2026/12/19 15:43:44 by aldel-lu         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
 #include "codexion.h"
 
-int	is_stopped(t_data *data)
-{
-	int	res;
-
-	pthread_mutex_lock(&data->stop_mutex);
-	res = data->stop;
-	pthread_mutex_unlock(&data->stop_mutex);
-	return (res);
-}
-
-static int	gimme_dongle(t_dongle *d)
+static int	gimme_dongle(t_dongle *d, t_coder *c)
 {
 	struct timespec	ts;
 
 	pthread_mutex_lock(&d->mutex);
-	while ((d->taken || now_ms() < d->available_at)
-		&& !is_stopped(d->data))
+	push_request(c, d);
+	while ((d->taken || !top(c, d) || now_ms() < d->av_at) && !stopped(d->data))
 	{
-		if (d->taken)
+		if (d->taken || !top(c, d))
 			pthread_cond_wait(&d->cond, &d->mutex);
 		else
 		{
-			ts.tv_sec = d->available_at / 1000;
-			ts.tv_nsec = (d->available_at % 1000) * 1000000;
+			ts.tv_sec = d->av_at / 1000;
+			ts.tv_nsec = (d->av_at % 1000) * 1000000;
 			pthread_cond_timedwait(&d->cond, &d->mutex, &ts);
 		}
 	}
-	if (is_stopped(d->data))
-	{
-		pthread_mutex_unlock(&d->mutex);
-		return (1);
-	}
+	if (stopped(d->data))
+		return (pthread_mutex_unlock(&d->mutex), 1);
 	d->taken = 1;
-	pthread_mutex_unlock(&d->mutex);
-	return (0);
+	pop_req(d);
+	return (pthread_mutex_unlock(&d->mutex), 0);
 }
 
 static void	yeet_dongle(t_dongle *d)
 {
 	pthread_mutex_lock(&d->mutex);
 	d->taken = 0;
-	d->available_at = now_ms() + d->dongle_cooldown;
+	d->av_at = now_ms() + d->dongle_cooldown;
 	pthread_cond_broadcast(&d->cond);
 	pthread_mutex_unlock(&d->mutex);
 }
 
-static int	gimmegimme_dongle(t_dongle *first, t_dongle *second, t_coder *coder)
+static long	make_key(t_coder *coder)
 {
-	if (gimme_dongle(first) != 0)
-		return (1);
-	print_msg("has taken a dongle\n", coder);
-	if (gimme_dongle(second) != 0)
-		return (yeet_dongle(first), 1);
-	print_msg("has taken a dongle\n", coder);
-	return (0);
+	long	res;
+
+	if (coder->scheduler == 1)
+	{
+		pthread_mutex_lock(&coder->data->req_mutex);
+		res = coder->data->req_id++;
+		pthread_mutex_unlock(&coder->data->req_mutex);
+	}
+	else
+	{
+		pthread_mutex_lock(&coder->compile_mutex);
+		res = coder->last_compile_start + coder->time_to_burnout;
+		pthread_mutex_unlock(&coder->compile_mutex);
+	}
+	return (res);
+}
+
+static int	get_dongles(t_dongle *first, t_dongle *second, t_coder *coder)
+{
+	long	key;
+
+	key = make_key(coder);
+	pthread_mutex_lock(&first->mutex);
+	push_request(coder, first, key);
+	pthread_mutex_unlock(&first->mutex);
+	pthread_mutex_lock(&second->mutex);
+	push_request(coder, second, key);
+	pthread_mutex_unlock(&second->mutex);
+	while ((first->taken || !top(coder, first) || now_ms() < first->av_at)
+		&& (second->taken || !top(coder, second) || now_ms() < second->av_at)
+		&& !stopped(coder->data))
+}
+
+static int	can_go(t_coder *coder)
+{
+	int	res;
+
+	pthread_mutex_lock(&coder->compile_mutex);
+	res = coder->compiles_done < coder->compiles_required;
+	pthread_mutex_unlock(&coder->compile_mutex);
+	return (res && !stopped(coder->data));
+}
+
+static void	dongling_pt2(t_coder *coder)
+{
+	pthread_mutex_lock(&coder->compile_mutex);
+	coder->last_compile_start = now_ms();
+	pthread_mutex_unlock(&coder->compile_mutex);
+	print_msg("is compiling\n", coder);
+	ms_sleep(coder->time_to_compile, coder->data);
+	pthread_mutex_lock(&coder->compile_mutex);
+	coder->compiles_done++;
+	pthread_mutex_unlock(&coder->compile_mutex);
+	yeet_dongle(coder->l_dongle);
+	yeet_dongle(coder->r_dongle);
+	print_msg("is debugging\n", coder);
+	ms_sleep(coder->time_to_debug, coder->data);
+	print_msg("is refactoring\n", coder);
+	ms_sleep(coder->time_to_refactor, coder->data);
 }
 
 void	*dongling(void *arg)
 {
 	t_coder	*coder;
+	int		fail;
 
 	coder = (t_coder *)arg;
 	wait_for_start(coder->data);
-	while (coder->compiles_done < coder->compiles_required
-		&& !is_stopped(coder->data))
+	while (can_go(coder))
 	{
 		if (coder->l_dongle->id < coder->r_dongle->id)
-			gimmegimme_dongle(coder->l_dongle, coder->r_dongle, coder);
+			fail = get_dongles(coder->l_dongle, coder->r_dongle, coder);
 		else
-			gimmegimme_dongle(coder->r_dongle, coder->l_dongle, coder);
-		print_msg("is compiling\n", coder);
-		ms_sleep(coder->time_to_compile);
-		coder->compiles_done++;
-		yeet_dongle(coder->l_dongle);
-		yeet_dongle(coder->r_dongle);
-		print_msg("is debugging\n", coder);
-		ms_sleep(coder->time_to_debug);
-		print_msg("is refactoring\n", coder);
-		ms_sleep(coder->time_to_refactor);
+			fail = get_dongles(coder->r_dongle, coder->l_dongle, coder);
+		if (fail)
+			break ;
+		dongling_pt2(coder);
 	}
 	return (NULL);
 }

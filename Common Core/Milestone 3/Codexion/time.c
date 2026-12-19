@@ -6,7 +6,7 @@
 /*   By: aldel-lu <aldel-lu@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/12/02 10:57:31 by aldel-lu          #+#    #+#             */
-/*   Updated: 2026/12/14 17:06:34 by aldel-lu         ###   ########.fr       */
+/*   Updated: 2026/12/18 16:21:30 by aldel-lu         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -20,18 +20,40 @@ long	now_ms(void)
 	return (tv.tv_sec * 1000 + tv.tv_usec / 1000);
 }
 
-void	ms_sleep(long ms)
+int	stopped(t_data *data)
+{
+	int	res;
+
+	pthread_mutex_lock(&data->stop_mutex);
+	res = data->stop;
+	pthread_mutex_unlock(&data->stop_mutex);
+	return (res);
+}
+
+void	ms_sleep(long ms, t_data *data)
 {
 	long	end;
 
 	end = now_ms() + ms;
-	while (now_ms() < end)
+	while (now_ms() < end && !stopped(data))
 		usleep(500);
 }
 
 void	print_msg(char *msg, t_coder *coder)
 {
+	int	burn;
+
 	pthread_mutex_lock(&coder->data->print);
-	printf("%ld %d %s", (now_ms() - coder->data->start_time), coder->id, msg);
+	burn = strcmp(msg, "burned out\n") == 0;
+	if (!burn && stopped(coder->data))
+		return (pthread_mutex_unlock(&coder->data->print), (void)0);
+	if (burn)
+	{
+		pthread_mutex_lock(&coder->data->stop_mutex);
+		coder->data->stop = 1;
+		pthread_mutex_unlock(&coder->data->stop_mutex);
+	}
+	printf("%ld %d %s", (now_ms() - coder->data->start_time),
+		(coder->id + 1), msg);
 	pthread_mutex_unlock(&coder->data->print);
 }
