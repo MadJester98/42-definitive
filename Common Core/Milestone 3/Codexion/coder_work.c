@@ -3,38 +3,38 @@
 /*                                                        :::      ::::::::   */
 /*   coder_work.c                                       :+:      :+:    :+:   */
 /*                                                    +:+ +:+         +:+     */
-/*   By: aldel-lu <aldel-lu@student.42.fr>          +#+  +:+       +#+        */
+/*   By: alex <alex@student.42.fr>                  +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/12/02 11:03:35 by aldel-lu          #+#    #+#             */
-/*   Updated: 2026/12/19 15:43:44 by aldel-lu         ###   ########.fr       */
+/*   Updated: 2026/12/20 17:16:50 by alex             ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
 #include "codexion.h"
 
-static int	gimme_dongle(t_dongle *d, t_coder *c)
-{
-	struct timespec	ts;
+// static int	gimme_dongle(t_dongle *d, t_coder *c)
+// {
+// 	struct timespec	ts;
 
-	pthread_mutex_lock(&d->mutex);
-	push_request(c, d);
-	while ((d->taken || !top(c, d) || now_ms() < d->av_at) && !stopped(d->data))
-	{
-		if (d->taken || !top(c, d))
-			pthread_cond_wait(&d->cond, &d->mutex);
-		else
-		{
-			ts.tv_sec = d->av_at / 1000;
-			ts.tv_nsec = (d->av_at % 1000) * 1000000;
-			pthread_cond_timedwait(&d->cond, &d->mutex, &ts);
-		}
-	}
-	if (stopped(d->data))
-		return (pthread_mutex_unlock(&d->mutex), 1);
-	d->taken = 1;
-	pop_req(d);
-	return (pthread_mutex_unlock(&d->mutex), 0);
-}
+// 	pthread_mutex_lock(&d->mutex);
+// 	push_request(c, d);
+// 	while ((d->taken || !top(c, d) || now_ms() < d->av_at) && !stopped(d->data))
+// 	{
+// 		if (d->taken || !top(c, d))
+// 			pthread_cond_wait(&d->cond, &d->mutex);
+// 		else
+// 		{
+// 			ts.tv_sec = d->av_at / 1000;
+// 			ts.tv_nsec = (d->av_at % 1000) * 1000000;
+// 			pthread_cond_timedwait(&d->cond, &d->mutex, &ts);
+// 		}
+// 	}
+// 	if (stopped(d->data))
+// 		return (pthread_mutex_unlock(&d->mutex), 1);
+// 	d->taken = 1;
+// 	pop_req(d);
+// 	return (pthread_mutex_unlock(&d->mutex), 0);
+// }
 
 static void	yeet_dongle(t_dongle *d)
 {
@@ -64,20 +64,65 @@ static long	make_key(t_coder *coder)
 	return (res);
 }
 
+static int	lock_pair(t_dongle *first, t_dongle *second)
+{
+	pthread_mutex_lock(&first->mutex);
+	if (first != second)
+		return (pthread_mutex_lock(&second->mutex), 1);
+	return (0);
+}
+
+static void	unlock_pair(t_dongle *first, t_dongle *second)
+{
+	pthread_mutex_unlock(&first->mutex);
+	if (first != second)
+		pthread_mutex_unlock(&second->mutex);
+}
+
+static int	pair_ready(t_coder *c, t_dongle *f, t_dongle *s)
+{
+	long	now;
+
+	now = now_ms();
+	return (!f->taken && !s->taken && top(c, f) && top(c, s)
+		&& now >= f->av_at && now >= s->av_at);
+}
+
+static int	take_pair(t_dongle *f, t_dongle *s, t_coder *c, int diff_d)
+{
+	f->taken = 1;
+	s->taken = 1;
+	pop_req(f);
+	if (diff_d)
+		pop_req(s);
+	unlock_pair(f, s);
+	print_msg("has taken a dongle\n", c);
+	if (diff_d)
+		print_msg("has taken a dongle\n", c);
+	return (0);
+}
+
 static int	get_dongles(t_dongle *first, t_dongle *second, t_coder *coder)
 {
 	long	key;
+	int		diff_d;
 
 	key = make_key(coder);
-	pthread_mutex_lock(&first->mutex);
+	diff_d = lock_pair(first, second);
 	push_request(coder, first, key);
-	pthread_mutex_unlock(&first->mutex);
-	pthread_mutex_lock(&second->mutex);
-	push_request(coder, second, key);
-	pthread_mutex_unlock(&second->mutex);
-	while ((first->taken || !top(coder, first) || now_ms() < first->av_at)
-		&& (second->taken || !top(coder, second) || now_ms() < second->av_at)
-		&& !stopped(coder->data))
+	if (diff_d)
+		push_request(coder, second, key);
+	unlock_pair(first, second);
+	while (1)
+	{
+		lock_pair(first, second);
+		if (stopped(coder->data))
+			return (unlock_pair(first, second), 1);
+		if (pair_ready(coder, first, second))
+			return (take_pair(first, second, coder, diff_d));
+		unlock_pair(first, second);
+		usleep(500);
+	}
 }
 
 static int	can_go(t_coder *coder)
