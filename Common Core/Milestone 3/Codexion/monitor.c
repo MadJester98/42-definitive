@@ -6,13 +6,13 @@
 /*   By: aldel-lu <aldel-lu@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/12/16 16:45:59 by aldel-lu          #+#    #+#             */
-/*   Updated: 2026/12/17 11:36:58 by aldel-lu         ###   ########.fr       */
+/*   Updated: 2026/12/23 11:15:44 by aldel-lu         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
 #include "codexion.h"
 
-static void	wake_all_dongles(t_dongle *dongles, int n)
+void	wake_all_dongles(t_dongle *dongles, int n)
 {
 	int	i;
 
@@ -33,7 +33,7 @@ static int	check_coder(t_coder *c, int *done)
 	pthread_mutex_lock(&c->compile_mutex);
 	*done = c->compiles_done >= c->compiles_required;
 	burned = !*done
-		&& now_ms() - c->last_compile_start >= c->time_to_burnout;
+		&& now_ms() - c->last_compile_start > c->time_to_burnout;
 	pthread_mutex_unlock(&c->compile_mutex);
 	return (burned);
 }

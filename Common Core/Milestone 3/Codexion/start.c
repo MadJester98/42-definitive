@@ -6,7 +6,7 @@
 /*   By: aldel-lu <aldel-lu@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/12/02 11:04:31 by aldel-lu          #+#    #+#             */
-/*   Updated: 2026/12/19 12:07:28 by aldel-lu         ###   ########.fr       */
+/*   Updated: 2026/12/23 16:06:12 by aldel-lu         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -20,21 +20,20 @@ void	wait_for_start(t_data *data)
 	pthread_mutex_unlock(&data->start_mutex);
 }
 
-int	start_coders(t_coder *coders, int n)
+int	start_coders(t_coder *coders, int n, int *created)
 {
-	int	i;
-
-	i = 0;
-	while (i < n)
+	*created = 0;
+	while (*created < n)
 	{
-		if (pthread_create(&coders[i].coder, NULL, dongling, &coders[i]) != 0)
+		if (pthread_create(&coders[*created].coder, NULL, dongling,
+				&coders[*created]) != 0)
 			return (1);
-		i++;
+		(*created)++;
 	}
 	return (0);
 }
 
-void	join_coders(t_coder *coders, int n, t_monitor *mointor)
+void	join_c(t_coder *coders, int n)
 {
 	int	i;
 
@@ -44,7 +43,6 @@ void	join_coders(t_coder *coders, int n, t_monitor *mointor)
 		pthread_join(coders[i].coder, NULL);
 		i++;
 	}
-	pthread_join(mointor->monitor, NULL);
 }
 
 void	start_it_up(t_data *data, t_coder *coders, int n)
@@ -68,28 +66,28 @@ void	start_it_up(t_data *data, t_coder *coders, int n)
 
 int	start_the_shi(char **argv)
 {
-	int			n;
+	int			created;
 	t_data		data;
 	t_dongle	*dongles;
 	t_coder		*coders;
 	t_monitor	monitor;
 
-	n = atoi(argv[1]);
-	if (generate_data(&data, n) != 0)
+	if (generate_data(&data, atoi(argv[1])) != 0)
 		return (1);
-	dongles = create_dongles(argv, n, &data);
+	dongles = create_dongles(argv, &data);
 	if (dongles == NULL)
-		return (kill_7_billion_data(&data), 1);
-	coders = create_coders(argv, n, dongles, &data);
+		return (kill_data(&data), 1);
+	coders = create_coders(argv, dongles, &data);
 	if (coders == NULL)
-		return (kill_7_billion_data(&data), kill_7_billion_dongles(dongles, n),
-			1);
-	if (start_coders(coders, n) != 0)
-		return (kill_them_all(coders, dongles, &data, n), 1);
-	start_it_up(&data, coders, n);
+		return (kill_data(&data), kill_7_billion_dongles(dongles, data.n), 1);
+	if (start_coders(coders, data.n, &created) != 0)
+		return (set_stop(&data), start_it_up(&data, coders, data.n),
+			join_c(coders, created), kill_them_all(coders, dongles, &data), 1);
+	start_it_up(&data, coders, data.n);
 	if (create_monitor(&monitor, coders, dongles, &data) != 0)
-		return (kill_them_all(coders, dongles, &data, n), 1);
-	join_coders(coders, n, &monitor);
-	kill_them_all(coders, dongles, &data, n);
-	return (0);
+		return (set_stop(&data), wake_all_dongles(dongles, data.n),
+			join_c(coders, data.n), kill_them_all(coders, dongles, &data), 1);
+	join_c(coders, created);
+	pthread_join(monitor.monitor, NULL);
+	return (kill_them_all(coders, dongles, &data), 0);
 }

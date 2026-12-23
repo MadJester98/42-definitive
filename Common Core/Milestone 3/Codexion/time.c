@@ -6,7 +6,7 @@
 /*   By: aldel-lu <aldel-lu@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/12/02 10:57:31 by aldel-lu          #+#    #+#             */
-/*   Updated: 2026/12/18 16:21:30 by aldel-lu         ###   ########.fr       */
+/*   Updated: 2026/12/23 11:10:42 by aldel-lu         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -37,6 +37,12 @@ void	ms_sleep(long ms, t_data *data)
 	end = now_ms() + ms;
 	while (now_ms() < end && !stopped(data))
 		usleep(500);
+}
+
+void	sleep_until(long target, t_data *data)
+{
+	while (now_ms() < target && !stopped(data))
+		usleep(200);
 }
 
 void	print_msg(char *msg, t_coder *coder)

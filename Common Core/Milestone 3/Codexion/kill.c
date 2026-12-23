@@ -6,7 +6,7 @@
 /*   By: aldel-lu <aldel-lu@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/12/02 10:57:01 by aldel-lu          #+#    #+#             */
-/*   Updated: 2026/12/19 15:26:33 by aldel-lu         ###   ########.fr       */
+/*   Updated: 2026/12/23 11:51:31 by aldel-lu         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -39,7 +39,7 @@ void	kill_7_billion_dongles(t_dongle *dongles, int n)
 	free(dongles);
 }
 
-void	kill_7_billion_data(t_data *data)
+void	kill_data(t_data *data)
 {
 	pthread_mutex_destroy(&data->start_mutex);
 	pthread_cond_destroy(&data->start_cond);
@@ -48,10 +48,17 @@ void	kill_7_billion_data(t_data *data)
 	pthread_mutex_destroy(&data->req_mutex);
 }
 
-void	kill_them_all(t_coder *coders, t_dongle *dongles, t_data *data, int n)
+void	set_stop(t_data *data)
 {
+	pthread_mutex_lock(&data->stop_mutex);
 	data->stop = 1;
-	kill_7_billion_dongles(dongles, n);
-	kill_7_billion_coders(coders, n);
-	kill_7_billion_data(data);
+	pthread_mutex_unlock(&data->stop_mutex);
+}
+
+void	kill_them_all(t_coder *coders, t_dongle *dongles, t_data *data)
+{
+	set_stop(data);
+	kill_7_billion_dongles(dongles, data->n);
+	kill_7_billion_coders(coders, data->n);
+	kill_data(data);
 }
